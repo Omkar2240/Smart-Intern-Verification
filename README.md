@@ -8,12 +8,12 @@ An enterprise-grade, multi-tier internship attendance and identity verification 
 
 ```mermaid
 graph TD
-    A[Mobile App (Expo / React Native)] -->|REST API + JWT| B[FastAPI Backend]
-    W[Admin Web Portal (Next.js / React)] -->|REST API + Admin JWT| B
-    B --> C[(PostgreSQL Database)]
-    B --> D[Biometric Engine (YuNet + ArcFace)]
-    B --> E[Document OCR Engine (Tesseract)]
-    B --> F[Object Storage / Secure S3]
+    A["Mobile App (Expo / React Native)"] -->|REST API + JWT| B["FastAPI Backend"]
+    W["Admin Web Portal (Next.js / React)"] -->|REST API + Admin JWT| B
+    B --> C[("PostgreSQL Database")]
+    B --> D["Biometric Engine (YuNet + ArcFace)"]
+    B --> E["Document OCR Engine (Tesseract)"]
+    B --> F["Object Storage / Secure S3"]
 ```
 
 The system consists of three primary modules:
