@@ -1,5 +1,5 @@
 // Admin Role Types
-export type AdminRole = "super_admin" | "admin" | "college_admin" | "department_admin" | "student";
+export type AdminRole = "super_admin" | "admin" | "college_admin" | "department_admin" | "company_mentor" | "student";
 
 // Future role placeholder for mentor module:
 // export type AdminRole = "super_admin" | "admin" | "college_admin" | "department_admin" | "industry_admin" | "student";

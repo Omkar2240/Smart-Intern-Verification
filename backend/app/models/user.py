@@ -43,7 +43,8 @@ class User(Base, UUIDMixin, TimestampMixin):
     verification_tokens = relationship("VerificationToken", back_populates="user", cascade="all, delete-orphan")
     identity_verification = relationship("IdentityVerification", back_populates="user", uselist=False, cascade="all, delete-orphan")
     face_embeddings = relationship("FaceEmbedding", back_populates="user", cascade="all, delete-orphan")
-    internships = relationship("Internship", back_populates="user", cascade="all, delete-orphan")
+    internships = relationship("Internship", back_populates="user", cascade="all, delete-orphan", foreign_keys="[Internship.user_id]")
+    mentored_internships = relationship("Internship", foreign_keys="[Internship.mentor_id]")
     college = relationship("College", back_populates="users", foreign_keys=[college_id])
     department = relationship("Department", back_populates="users", foreign_keys=[department_id])
 

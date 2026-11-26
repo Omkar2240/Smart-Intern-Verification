@@ -6,6 +6,7 @@ import { Header } from "@/components/Header";
 import { SuperAdminDashboard } from "@/components/dashboards/SuperAdminDashboard";
 import { CollegeAdminDashboard } from "@/components/dashboards/CollegeAdminDashboard";
 import { DeptAdminDashboard } from "@/components/dashboards/DeptAdminDashboard";
+import { CompanyMentorDashboard } from "@/components/dashboards/CompanyMentorDashboard";
 import { useAdminAuth } from "@/context/AdminAuthContext";
 import type { AnalyticsSummary, Department, Student, AttendanceAnalytics } from "@/types/admin";
 
@@ -33,6 +34,10 @@ const ROLE_TITLES: Record<string, { title: string; description: string }> = {
     title: "Department Verification Queue",
     description: "Your department — students, verifications, and internship tracking.",
   },
+  company_mentor: {
+    title: "Industry Mentor Workplace Console",
+    description: "Supervise assigned student interns, verify attendance, and evaluate work diaries.",
+  },
 };
 
 export function DashboardShell({ analytics, attendanceAnalytics, departments, recentStudents }: Props) {
@@ -50,7 +55,9 @@ export function DashboardShell({ analytics, attendanceAnalytics, departments, re
         <Header title={config.title} description={config.description} />
 
         <main className="flex-1 p-6 overflow-y-auto">
-          {role === "super_admin" || role === "admin" ? (
+          {role === "company_mentor" ? (
+            <CompanyMentorDashboard />
+          ) : role === "super_admin" || role === "admin" ? (
             <SuperAdminDashboard
               analytics={analytics}
               attendanceAnalytics={attendanceAnalytics}

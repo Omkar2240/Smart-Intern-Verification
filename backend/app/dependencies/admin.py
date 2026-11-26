@@ -10,7 +10,9 @@ from app.api.deps import get_current_active_user
 from app.models.user import User
 from app.core.constants import (
     ADMIN_ROLES,
+    COMPANY_MENTOR_ROLE,
     is_admin_role,
+    is_mentor_role,
     is_super_admin_role,
     is_college_admin_role,
     is_department_admin_role,
@@ -70,5 +72,19 @@ async def require_department_admin(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Department-level administrative privileges required",
+        )
+    return current_user
+
+
+async def require_company_mentor(
+    current_user: Annotated[User, Depends(require_admin)],
+) -> User:
+    """
+    Ensure the authenticated user is a Company Mentor or Super Admin.
+    """
+    if not is_mentor_role(current_user.role):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Company Mentor privileges required",
         )
     return current_user

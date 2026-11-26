@@ -21,6 +21,8 @@ from app.schemas.internship import (
     InternshipStatusUpdate,
     InternshipUpdate,
 )
+from app.schemas.internship_report import ReportCreate, ReportResponse
+from app.services.mentor_service import MentorService
 from app.storage import get_storage
 
 router = APIRouter(prefix="/internships", tags=["Internships"])
@@ -44,10 +46,17 @@ async def upload_internship_proof(
 
     try:
         content = await file.read()
+        if not content or len(content) < 16 or content.strip() == b"File not found":
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="The uploaded file is empty or corrupted (client device error: File not found). Please re-select the document.",
+            )
+
         storage_ref = await _storage.save_file(
             file_content=content,
             content_type=file.content_type,
             subdirectory="offer_letters",
+            filename=file.filename,
         )
         url = storage_ref if storage_ref.startswith(("http://", "https://")) else f"/api/v1/internships/proof-file?ref={storage_ref}"
         return {
@@ -352,3 +361,55 @@ async def update_internship_verification_status(
     await db.commit()
     await db.refresh(internship)
     return internship
+
+
+# ---------------------------------------------------------------------------
+# Daily Work Diary & Progress Reports (Student)
+# ---------------------------------------------------------------------------
+
+@router.post("/{internship_id}/reports", response_model=ReportResponse, status_code=status.HTTP_201_CREATED)
+async def submit_daily_report(
+    internship_id: UUID,
+    body: ReportCreate,
+    current_user: Annotated[User, Depends(get_current_active_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    """
+    Student submits daily work log / diary for company mentor verification and feedback.
+    """
+    return await MentorService.create_student_report(
+        db=db,
+        student_user=current_user,
+        internship_id=internship_id,
+        payload=body,
+    )
+
+
+@router.get("/{internship_id}/reports", response_model=list[ReportResponse])
+async def list_internship_reports(
+    internship_id: UUID,
+    current_user: Annotated[User, Depends(get_current_active_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    """
+    Get all daily work logs / reports submitted for a specific internship.
+    """
+    return await MentorService.list_student_reports(
+        db=db,
+        student_user=current_user,
+        internship_id=internship_id,
+    )
+
+
+@router.get("/reports/my-reports", response_model=list[ReportResponse])
+async def list_my_all_reports(
+    current_user: Annotated[User, Depends(get_current_active_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    """
+    Get all daily work reports submitted by the current student across all internships.
+    """
+    return await MentorService.list_student_reports(
+        db=db,
+        student_user=current_user,
+    )

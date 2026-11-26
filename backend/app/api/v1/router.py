@@ -14,6 +14,7 @@ from app.api.v1.admin.router import router as admin_router
 from app.api.v1.admin.attendance import router as admin_attendance_router
 from app.api.v1.admin.super_admin import router as super_admin_router
 from app.api.v1.internships.router import router as internships_router
+from app.api.v1.mentor.router import router as mentor_router
 
 router = APIRouter(prefix="/api/v1")
 
@@ -27,3 +28,4 @@ router.include_router(admin_router)
 router.include_router(admin_attendance_router)
 router.include_router(super_admin_router)
 router.include_router(internships_router)
+router.include_router(mentor_router)

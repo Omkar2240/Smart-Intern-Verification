@@ -14,6 +14,13 @@ from sqlalchemy.pool import StaticPool
 from app.db.base import Base
 from app.db.session import get_db
 from app.main import app as fastapi_app
+from contextlib import asynccontextmanager
+
+@asynccontextmanager
+async def _noop_lifespan(app):
+    yield
+
+fastapi_app.router.lifespan_context = _noop_lifespan
 
 # Import models so tables are registered on Base.metadata
 import app.models  # noqa: F401
@@ -21,15 +28,7 @@ import app.models  # noqa: F401
 TEST_DATABASE_URL = "sqlite+aiosqlite:///:memory:"
 
 
-@pytest.fixture(scope="session")
-def event_loop():
-    """Create a single event loop for the entire test session."""
-    loop = asyncio.new_event_loop()
-    yield loop
-    loop.close()
-
-
-@pytest_asyncio.fixture(scope="session")
+@pytest_asyncio.fixture
 async def engine():
     _engine = create_async_engine(
         TEST_DATABASE_URL,

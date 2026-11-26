@@ -263,6 +263,38 @@ export interface ShiftTaskSubmitResult {
   task_status: string;
 }
 
+export interface InternshipReport {
+  id: string;
+  internship_id: string;
+  student_id: string;
+  student_name?: string;
+  company_name?: string;
+  role?: string;
+  report_date: string;
+  title: string;
+  tasks_completed: string;
+  learnings?: string | null;
+  hours_worked: number;
+  attachment_url?: string | null;
+  status: 'pending' | 'approved' | 'rejected';
+  rejection_reason?: string | null;
+  mentor_feedback?: string | null;
+  rating?: number | null;
+  reviewed_by_name?: string | null;
+  reviewed_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ReportCreatePayload {
+  report_date: string;
+  title: string;
+  tasks_completed: string;
+  learnings?: string | null;
+  hours_worked: number;
+  attachment_url?: string | null;
+}
+
 export function extractErrorMessage(errorData: any, fallback = 'Request failed'): string {
   if (!errorData) return fallback;
   if (typeof errorData === 'string') return errorData;
@@ -326,31 +358,70 @@ class ApiService {
   }
 
   private async uriToUint8Array(uri: string): Promise<Uint8Array> {
+    // 1. Try expo-file-system if available on native device
+    try {
+      const FileSystem = require('expo-file-system');
+      if (FileSystem?.readAsStringAsync) {
+        const b64 = await FileSystem.readAsStringAsync(uri, {
+          encoding: FileSystem.EncodingType?.Base64 || 'base64',
+        });
+        if (b64 && b64.length > 0) {
+          return this.base64ToUint8Array(b64);
+        }
+      }
+    } catch {
+      // Continue to next approach
+    }
+
+    // 2. Browser blob/data URIs or web fetch
+    if (typeof window !== 'undefined' && (uri.startsWith('blob:') || uri.startsWith('data:'))) {
+      const res = await fetch(uri);
+      if (!res.ok) throw new Error(`Failed to read blob URI: ${res.statusText}`);
+      const buf = await res.arrayBuffer();
+      return new Uint8Array(buf);
+    }
+
     return new Promise((resolve, reject) => {
-      // 1. Try XMLHttpRequest with responseType = 'arraybuffer' (works on React Native iOS & Android for file:// and content://)
+      // 3. Try XMLHttpRequest with responseType = 'arraybuffer'
       const xhr = new XMLHttpRequest();
       xhr.onload = () => {
-        if (xhr.response instanceof ArrayBuffer) {
-          resolve(new Uint8Array(xhr.response));
-        } else if (xhr.response) {
-          const resp = xhr.response as any;
-          if (typeof resp.arrayBuffer === 'function') {
-            resp.arrayBuffer().then((ab: ArrayBuffer) => resolve(new Uint8Array(ab))).catch(reject);
-          } else {
-            const reader = new FileReader();
-            reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
-            reader.onerror = reject;
-            reader.readAsArrayBuffer(resp);
+        if (xhr.status >= 200 && xhr.status < 300) {
+          if (xhr.response instanceof ArrayBuffer) {
+            resolve(new Uint8Array(xhr.response));
+            return;
+          } else if (xhr.response) {
+            const resp = xhr.response as any;
+            if (typeof resp.arrayBuffer === 'function') {
+              resp.arrayBuffer().then((ab: ArrayBuffer) => resolve(new Uint8Array(ab))).catch(reject);
+              return;
+            } else {
+              const reader = new FileReader();
+              reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+              reader.onerror = reject;
+              reader.readAsArrayBuffer(resp);
+              return;
+            }
           }
-        } else {
-          reject(new Error(`Empty response from ${uri}`));
         }
+        reject(new Error(`Failed to read file from URI: HTTP ${xhr.status}`));
       };
       xhr.onerror = () => {
-        // 2. Fallback: fetch (works on Web)
+        // Fallback: fetch with strict validation
         fetch(uri)
-          .then((r) => r.arrayBuffer())
-          .then((ab) => resolve(new Uint8Array(ab)))
+          .then(async (r) => {
+            if (!r.ok) {
+              throw new Error(`Failed to fetch file: HTTP ${r.status}`);
+            }
+            const ab = await r.arrayBuffer();
+            if (ab.byteLength < 32) {
+              const text = new TextDecoder().decode(ab);
+              if (text.includes('File not found') || text.includes('404')) {
+                throw new Error('File not found on device filesystem');
+              }
+            }
+            return new Uint8Array(ab);
+          })
+          .then(resolve)
           .catch((err) => reject(new Error(`Failed to read file: ${err?.message || err}`)));
       };
       xhr.responseType = 'arraybuffer';
@@ -838,6 +909,24 @@ class ApiService {
       },
       true
     );
+  }
+
+  async submitDailyReport(internshipId: string, data: ReportCreatePayload): Promise<InternshipReport> {
+    return this.request<InternshipReport>(
+      `/api/v1/internships/${internshipId}/reports`,
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+      },
+      true
+    );
+  }
+
+  async getMyReports(internshipId?: string): Promise<InternshipReport[]> {
+    const endpoint = internshipId
+      ? `/api/v1/internships/${internshipId}/reports`
+      : '/api/v1/internships/reports/my-reports';
+    return this.request<InternshipReport[]>(endpoint, { method: 'GET' }, true);
   }
 
   async uploadInternshipProof(

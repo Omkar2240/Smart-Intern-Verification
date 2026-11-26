@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { motion } from "framer-motion";
 import {
-  Users, Search, CheckCircle2, AlertTriangle, Briefcase, Plus, Pencil, X,
+  Users, Search, CheckCircle2, AlertTriangle, Briefcase, Plus, Pencil, X, Sparkles,
 } from "lucide-react";
 import { Sidebar } from "@/components/Sidebar";
 import { Header } from "@/components/Header";
@@ -11,6 +11,7 @@ import { StatCard } from "@/components/StatCard";
 import { PaginationBar } from "@/components/PaginationBar";
 import { TableSkeleton, ErrorBanner, EmptyState } from "@/components/UiStates";
 import { VerificationStatusBadge } from "@/components/StatusBadges";
+import { StudentAiReportModal } from "@/components/StudentAiReportModal";
 import { useAdminAuth } from "@/context/AdminAuthContext";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useApi } from "@/hooks/useApi";
@@ -47,6 +48,7 @@ export function StudentsClient({
   const [collegeFilter, setCollegeFilter] = useState("");
   const [page, setPage] = useState(1);
   const [studentModal, setStudentModal] = useState<Student | null | "create">(null);
+  const [aiReportStudent, setAiReportStudent] = useState<Student | null>(null);
   const [departments] = useState<Department[]>(() => initialDepartments ?? []);
   const [form, setForm] = useState<CreateStudentPayload>({
     name: "", registration_number: "", email: "", mobile_number: "",
@@ -233,17 +235,17 @@ export function StudentsClient({
               <table className="w-full text-xs">
                 <thead className="bg-slate-50/80 border-b border-slate-200">
                   <tr>
-                    {["Student", "Reg. No.", "College", "Department", "Verification", "Internship", "Attendance", ...(isPlatformAdmin || role === ROLE.COLLEGE_ADMIN ? ["Actions"] : [])].map((col) => (
+                    {["Student", "Reg. No.", "College", "Department", "Verification", "Internship", "Attendance", "Actions"].map((col) => (
                       <th key={col} className="py-3 px-4 text-left font-mono text-[10px] text-slate-500 uppercase tracking-wider font-bold whitespace-nowrap">{col}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {loading ? (
-                    <tr><td colSpan={7}><TableSkeleton rows={8} cols={7} /></td></tr>
+                    <tr><td colSpan={8}><TableSkeleton rows={8} cols={8} /></td></tr>
                   ) : items.length === 0 ? (
                     <tr>
-                      <td colSpan={7}>
+                      <td colSpan={8}>
                         <EmptyState icon={Users} title="No students found"
                           description={
                             <button onClick={resetFilters} className="text-sky-600 underline">Clear filters</button> as never
@@ -262,8 +264,27 @@ export function StudentsClient({
                               {student.name[0]}
                             </div>
                             <div>
-                              <p className="font-semibold text-slate-900 group-hover:text-sky-600 transition-colors">{student.name}</p>
+                              <button
+                                type="button"
+                                onClick={() => setAiReportStudent(student)}
+                                className="font-semibold text-slate-900 hover:text-purple-600 transition-colors text-left flex items-center gap-1.5 cursor-pointer hover:underline"
+                                title="Click to view or create AI report for this student"
+                              >
+                                {student.name}
+                              </button>
                               <p className="font-mono text-[10px] text-slate-500">{student.email}</p>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setAiReportStudent(student);
+                                }}
+                                className="inline-flex items-center gap-1 mt-1 text-[9px] font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 px-2 py-0.5 rounded-md transition-all shadow-2xs hover:shadow-xs cursor-pointer"
+                                title="Create AI Report for this student"
+                              >
+                                <Sparkles className="w-2.5 h-2.5 text-purple-600" />
+                                <span>Create AI Report</span>
+                              </button>
                             </div>
                           </div>
                         </td>
@@ -285,7 +306,7 @@ export function StudentsClient({
                             <div className="flex items-center gap-2">
                               <div className="flex-1 h-1.5 bg-slate-100 rounded-full overflow-hidden max-w-16">
                                 <div
-                                  className={clsx("h-full rounded-full", student.attendance_rate >= 75 ? "bg-emerald-500" : "bg-amber-500")}
+                                   className={clsx("h-full rounded-full", student.attendance_rate >= 75 ? "bg-emerald-500" : "bg-amber-500")}
                                   style={{ width: `${Math.min(100, student.attendance_rate)}%` }}
                                 />
                               </div>
@@ -293,13 +314,27 @@ export function StudentsClient({
                             </div>
                           ) : <span className="text-slate-400 text-[10px]">—</span>}
                         </td>
-                        {(isPlatformAdmin || role === ROLE.COLLEGE_ADMIN) && (
-                          <td className="py-3.5 px-4">
-                            <button onClick={() => openEdit(student)} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-semibold text-slate-500 hover:bg-sky-50 hover:text-sky-700">
-                              <Pencil className="w-3 h-3" /> Edit
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setAiReportStudent(student)}
+                              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 transition-all cursor-pointer shadow-2xs"
+                              title="Generate AI Report"
+                            >
+                              <Sparkles className="w-3 h-3 text-purple-600" /> AI Report
                             </button>
-                          </td>
-                        )}
+                            {(isPlatformAdmin || role === ROLE.COLLEGE_ADMIN) && (
+                              <button
+                                type="button"
+                                onClick={() => openEdit(student)}
+                                className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-semibold text-slate-500 hover:bg-sky-50 hover:text-sky-700 border border-transparent hover:border-sky-200 transition-all cursor-pointer"
+                              >
+                                <Pencil className="w-3 h-3" /> Edit
+                              </button>
+                            )}
+                          </div>
+                        </td>
                       </motion.tr>
                     ))
                   )}
@@ -360,6 +395,13 @@ export function StudentsClient({
           </form>
         </div>
       )}
+
+      {/* Student AI Performance Report Modal */}
+      <StudentAiReportModal
+        student={aiReportStudent}
+        isOpen={!!aiReportStudent}
+        onClose={() => setAiReportStudent(null)}
+      />
     </div>
   );
 }

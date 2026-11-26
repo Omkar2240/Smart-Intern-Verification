@@ -264,6 +264,45 @@ async def update_internship_verification_status(
         rejection_reason=body.rejection_reason,
         admin_user=current_admin,
         ip_address=client_ip,
+        invite_mentor=body.invite_mentor,
+    )
+
+
+@router.post("/internships/{internship_id}/invite-mentor", response_model=AdminActionResponse)
+async def invite_company_mentor(
+    internship_id: UUID,
+    request: Request,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_admin: Annotated[User, Depends(require_admin)],
+):
+    """
+    Manually trigger company mentor account creation & send login credentials via email.
+    """
+    stmt = select(Internship).where(Internship.id == internship_id)
+    res = await db.execute(stmt)
+    internship = res.scalar_one_or_none()
+    if not internship:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Internship not found")
+    if not internship.supervisor_email:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Internship does not have a supervisor email registered.",
+        )
+
+    client_ip = request.client.host if request.client else None
+    mentor_user, is_new, _ = await AdminService.ensure_mentor_account(
+        db=db,
+        internship=internship,
+        admin_user=current_admin,
+        ip_address=client_ip,
+    )
+    await db.commit()
+
+    action_text = "created and login credentials emailed" if is_new else "linked to existing mentor account"
+    return AdminActionResponse(
+        success=True,
+        message=f"Company mentor {internship.supervisor_name} ({internship.supervisor_email}) {action_text}.",
+        overall_status=internship.status,
     )
 
 

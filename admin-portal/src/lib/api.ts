@@ -38,6 +38,10 @@ import type {
   UpdateStudentPayload,
   AdminPermissionOption,
   PlatformTrendResponse,
+  MentorStatsResponse,
+  MentorInternItem,
+  InternshipReport,
+  ReportReviewPayload,
 } from "@/types/admin";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -304,6 +308,39 @@ class ApiClient {
 
   async getInternshipProofBlob(internshipId: string): Promise<string> {
     return this.fetchBlob(`/admin/internships/${internshipId}/proof`);
+  }
+
+  async inviteMentor(internshipId: string): Promise<ActionResponse> {
+    return this.request<ActionResponse>(`/admin/internships/${internshipId}/invite-mentor`, {
+      method: "POST",
+    });
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // COMPANY MENTOR
+  // ─────────────────────────────────────────────────────────────────────────
+
+  async getMentorStats(): Promise<MentorStatsResponse> {
+    return this.request<MentorStatsResponse>("/mentor/stats");
+  }
+
+  async getMentorInterns(): Promise<MentorInternItem[]> {
+    return this.request<MentorInternItem[]>("/mentor/interns");
+  }
+
+  async getMentorReports(params: { status?: string; student_id?: string } = {}): Promise<InternshipReport[]> {
+    const qs = buildQuery(params);
+    return this.request<InternshipReport[]>(`/mentor/reports${qs}`);
+  }
+
+  async reviewMentorReport(
+    reportId: string,
+    data: ReportReviewPayload
+  ): Promise<InternshipReport> {
+    return this.request<InternshipReport>(`/mentor/reports/${reportId}/review`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
   }
 
   // ─────────────────────────────────────────────────────────────────────────

@@ -74,10 +74,19 @@ const DEPT_ADMIN_NAV: NavItem[] = [
   { section: "REPORTS", label: "Department Reports", href: "/audit-logs", icon: BookOpen },
 ];
 
+const COMPANY_MENTOR_NAV: NavItem[] = [
+  { section: "SUPERVISION", label: "Mentor Dashboard", href: "/", icon: LayoutDashboard },
+  { label: "My Interns", href: "/students", icon: Users },
+  { label: "Daily Attendance", href: "/attendance", icon: Clock, tag: "Live" },
+  { label: "Daily Reports & Diaries", href: "/mentor/reports", icon: FileText },
+  { section: "ACCOUNT", label: "Security & Profile", href: "/security", icon: Shield },
+];
+
 const roleNavMap: Record<string, NavItem[]> = {
   super_admin: SUPER_ADMIN_NAV,
   college_admin: COLLEGE_ADMIN_NAV,
   department_admin: DEPT_ADMIN_NAV,
+  company_mentor: COMPANY_MENTOR_NAV,
   admin: SUPER_ADMIN_NAV,
 };
 
@@ -85,12 +94,14 @@ const roleIconMap: Record<string, React.ComponentType<{ className?: string }>> =
   super_admin: Crown,
   college_admin: Award,
   department_admin: BookOpen,
+  company_mentor: Briefcase,
 };
 
 const roleGradientMap: Record<string, string> = {
   super_admin: "from-purple-500 via-purple-600 to-indigo-600",
   college_admin: "from-sky-500 via-blue-600 to-blue-700",
   department_admin: "from-emerald-500 via-emerald-600 to-teal-600",
+  company_mentor: "from-amber-500 via-orange-600 to-rose-600",
 };
 
 export function Sidebar({ pendingReviewCount }: { pendingReviewCount?: number }) {

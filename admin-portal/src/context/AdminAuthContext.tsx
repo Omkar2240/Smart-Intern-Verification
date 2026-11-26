@@ -25,11 +25,17 @@ const ADMIN_ROLES = new Set([
   "admin",
   "college_admin",
   "department_admin",
+  "company_mentor",
 ]);
 
 /** Returns true if the role has platform-wide access (super_admin or admin) */
 export function isPlatformAdminRole(role: string | undefined): boolean {
   return role === "super_admin" || role === "admin";
+}
+
+/** Returns true if the role is a company mentor */
+export function isCompanyMentorRole(role: string | undefined): boolean {
+  return role === "company_mentor";
 }
 
 // ─── Demo Users (dev-only) ────────────────────────────────────────────────────
@@ -77,6 +83,17 @@ const DEMO_USERS: Record<string, AdminUser> = {
     college_name: "G. H. Raisoni College of Engineering",
     department_id: "dept-001",
     department_name: "Computer Science & Engineering",
+    is_active: true,
+  },
+  company_mentor: {
+    id: "demo-mentor-1",
+    name: "Jane Doe (Industry Mentor)",
+    email: "mentor@acmetech.com",
+    role: "company_mentor",
+    college_id: null,
+    college_name: "Acme Innovations Ltd.",
+    department_id: null,
+    department_name: "Software Engineering Division",
     is_active: true,
   },
 };

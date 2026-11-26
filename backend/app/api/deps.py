@@ -128,4 +128,5 @@ from app.dependencies.admin import (  # noqa: E402
     require_super_admin,
     require_college_admin,
     require_department_admin,
+    require_company_mentor,
 )

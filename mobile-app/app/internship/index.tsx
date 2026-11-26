@@ -268,11 +268,11 @@ export default function InternshipManagementScreen() {
     setModalVisible(true);
   };
 
-  const handleUploadFile = async (uri: string, mimeType: string, filename: string) => {
+  const handleUploadFile = async (uri: string, mimeType: string, filename: string, base64Data?: string | null) => {
     try {
       setUploadingProof(true);
-      const res = await api.uploadInternshipProof(uri, mimeType, filename);
-      setOfferLetterUrl(res.storage_ref);
+      const res = await api.uploadInternshipProof(uri, mimeType, filename, base64Data);
+      setOfferLetterUrl(res.url || res.storage_ref);
       setProofFileName(filename);
       Alert.alert('Proof Attached', 'Offer letter / document proof attached successfully.');
     } catch (e: any) {
@@ -293,13 +293,14 @@ export default function InternshipManagementScreen() {
       const result = await ImagePicker.launchImageLibraryAsync({
         allowsEditing: false,
         quality: 0.85,
+        base64: true,
         mediaTypes: ImagePicker.MediaTypeOptions.Images,
       });
 
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const asset = result.assets[0];
         const filename = asset.fileName || asset.uri.split('/').pop() || 'offer_letter.jpg';
-        await handleUploadFile(asset.uri, asset.mimeType || 'image/jpeg', filename);
+        await handleUploadFile(asset.uri, asset.mimeType || 'image/jpeg', filename, asset.base64);
       }
     } catch (e: any) {
       Alert.alert('Gallery Error', e.message || 'Could not pick image.');
@@ -317,12 +318,13 @@ export default function InternshipManagementScreen() {
       const result = await ImagePicker.launchCameraAsync({
         allowsEditing: false,
         quality: 0.85,
+        base64: true,
       });
 
       if (!result.canceled && result.assets && result.assets.length > 0) {
         const asset = result.assets[0];
         const filename = asset.fileName || asset.uri.split('/').pop() || 'offer_photo.jpg';
-        await handleUploadFile(asset.uri, asset.mimeType || 'image/jpeg', filename);
+        await handleUploadFile(asset.uri, asset.mimeType || 'image/jpeg', filename, asset.base64);
       }
     } catch (e: any) {
       Alert.alert('Camera Error', e.message || 'Could not open camera.');
@@ -339,7 +341,14 @@ export default function InternshipManagementScreen() {
           const file = e.target.files[0];
           if (file) {
             const uri = URL.createObjectURL(file);
-            await handleUploadFile(uri, file.type || 'application/pdf', file.name || 'offer_letter.pdf');
+            const reader = new FileReader();
+            reader.onload = async () => {
+              const base64 = typeof reader.result === 'string' && reader.result.includes(',')
+                ? reader.result.split(',')[1]
+                : null;
+              await handleUploadFile(uri, file.type || 'application/pdf', file.name || 'offer_letter.pdf', base64);
+            };
+            reader.readAsDataURL(file);
           }
         };
         input.click();

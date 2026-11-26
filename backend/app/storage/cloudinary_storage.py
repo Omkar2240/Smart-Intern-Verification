@@ -26,10 +26,7 @@ class CloudinaryStorage:
         self._setup_cloudinary()
 
     def _setup_cloudinary(self):
-        if settings.CLOUDINARY_URL:
-            cloudinary.config(cloudinary_url=settings.CLOUDINARY_URL, secure=True)
-            logger.info("Cloudinary storage configured via CLOUDINARY_URL")
-        elif (
+        if (
             settings.CLOUDINARY_CLOUD_NAME
             and settings.CLOUDINARY_API_KEY
             and settings.CLOUDINARY_API_SECRET
@@ -40,7 +37,11 @@ class CloudinaryStorage:
                 api_secret=settings.CLOUDINARY_API_SECRET,
                 secure=True,
             )
-            logger.info("Cloudinary storage configured via CLOUDINARY_CLOUD_NAME")
+            logger.info("Cloudinary storage configured via CLOUDINARY_CLOUD_NAME / API_KEY")
+        elif settings.CLOUDINARY_URL:
+            os.environ["CLOUDINARY_URL"] = settings.CLOUDINARY_URL
+            cloudinary.reset_config()
+            logger.info("Cloudinary storage configured via CLOUDINARY_URL")
 
     @property
     def is_configured(self) -> bool:
@@ -51,11 +52,18 @@ class CloudinaryStorage:
         file_content: bytes,
         content_type: str,
         subdirectory: str = "college_ids",
+        filename: str | None = None,
     ) -> str:
         """
         Saves file to Cloudinary (or local storage if Cloudinary is not configured).
         Returns a permanent public URL (Cloudinary secure_url) or relative path (local).
         """
+        if not file_content or len(file_content) < 16 or file_content.strip() == b"File not found":
+            raise ValueError(
+                "Uploaded file is empty or corrupted (client device error: File not found). "
+                "Please re-select the document on your device and try again."
+            )
+
         normalized_ct = content_type.lower().split(";")[0].strip()
         if normalized_ct not in ALLOWED_CONTENT_TYPES:
             raise ValueError(
@@ -77,15 +85,32 @@ class CloudinaryStorage:
             )
             return await self._local.save_file(file_content, content_type, subdirectory)
 
+        # Also store local backup copy asynchronously
+        try:
+            await self._local.save_file(file_content, content_type, subdirectory)
+        except Exception as local_err:
+            logger.debug("Local backup save skipped: %s", local_err)
+
         # Upload to Cloudinary in a threadpool so async loop is not blocked
         def _sync_upload():
             folder_name = f"smart_intern/{subdirectory}"
+            upload_params = {
+                "folder": folder_name,
+                "overwrite": True,
+                "unique_filename": True,
+            }
+
+            if normalized_ct.startswith("image/"):
+                upload_params["resource_type"] = "image"
+            elif normalized_ct == "application/pdf":
+                upload_params["resource_type"] = "auto"
+                upload_params["format"] = "pdf"
+            else:
+                upload_params["resource_type"] = "auto"
+
             res = cloudinary.uploader.upload(
                 file_content,
-                folder=folder_name,
-                resource_type="auto",
-                overwrite=True,
-                unique_filename=True,
+                **upload_params,
             )
             return res
 

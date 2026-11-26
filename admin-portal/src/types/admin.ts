@@ -22,7 +22,7 @@ export interface AdminUser {
   id: string;
   name: string;
   email: string;
-  role: "super_admin" | "admin" | "college_admin" | "department_admin" | "student";
+  role: "super_admin" | "admin" | "college_admin" | "department_admin" | "company_mentor" | "student";
   college_id?: string | null;
   college_name?: string | null;
   department_id?: string | null;
@@ -100,6 +100,8 @@ export interface InternshipItem {
   supervisor_name?: string | null;
   supervisor_email?: string | null;
   supervisor_phone?: string | null;
+  mentor_id?: string | null;
+  mentor_invited?: boolean;
   start_date?: string | null;
   end_date?: string | null;
   stipend?: string | null;
@@ -463,4 +465,69 @@ export interface AuditLogFilterParams extends PaginationParams {
 export interface CollegeAdminFilterParams extends PaginationParams {
   search?: string;
   include_inactive?: boolean;
+}
+
+// ─── Company Mentor & Reports ──────────────────────────────────────────────────
+
+export interface MentorStatsResponse {
+  total_interns: number;
+  active_interns: number;
+  pending_reports_to_review: number;
+  total_reports_approved: number;
+  today_attendance_count: number;
+}
+
+export interface MentorInternItem {
+  internship_id: string;
+  student_id: string;
+  student_name: string;
+  student_email: string;
+  student_registration_number: string;
+  student_mobile: string;
+  college_name?: string | null;
+  company_name: string;
+  role: string;
+  department?: string | null;
+  internship_type: string;
+  location?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  status: string;
+  verification_stage: string;
+  total_hours_worked: number;
+  pending_reports_count: number;
+  approved_reports_count: number;
+  average_rating?: number | null;
+}
+
+export interface InternshipReport {
+  id: string;
+  internship_id: string;
+  student_id: string;
+  student_name?: string;
+  student_email?: string;
+  student_registration_number?: string;
+  company_name?: string;
+  role?: string;
+  report_date: string;
+  title: string;
+  tasks_completed: string;
+  learnings?: string | null;
+  hours_worked: number;
+  attachment_url?: string | null;
+  status: "pending" | "approved" | "rejected";
+  rejection_reason?: string | null;
+  mentor_feedback?: string | null;
+  rating?: number | null;
+  reviewed_by_name?: string | null;
+  reviewed_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ReportReviewPayload {
+  status: "approved" | "rejected";
+  rejection_reason?: string | null;
+  mentor_feedback?: string | null;
+  rating?: number | null;
 }

@@ -62,6 +62,8 @@ class AdminInternshipItem(BaseModel):
     supervisor_name: str | None = None
     supervisor_email: str | None = None
     supervisor_phone: str | None = None
+    mentor_id: UUID | None = None
+    mentor_invited: bool = False
     start_date: str | None = None
     end_date: str | None = None
     stipend: str | None = None
@@ -87,6 +89,7 @@ class AdminInternshipStatusUpdate(BaseModel):
     verification_stage: str
     status: str | None = None
     rejection_reason: str | None = None
+    invite_mentor: bool = True
 
 
 class AdminRejectRequest(BaseModel):

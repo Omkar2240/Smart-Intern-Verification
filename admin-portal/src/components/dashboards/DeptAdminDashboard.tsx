@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import {
   AreaChart, Area, PieChart, Pie, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -8,10 +8,11 @@ import {
 import { motion } from "framer-motion";
 import {
   Users, ShieldCheck, AlertTriangle, Briefcase,
-  Clock, TrendingUp, ChevronRight,
+  Clock, TrendingUp, ChevronRight, Sparkles,
 } from "lucide-react";
 import { StatCard } from "@/components/StatCard";
 import { VerificationStatusBadge } from "@/components/StatusBadges";
+import { StudentAiReportModal } from "@/components/StudentAiReportModal";
 import type { AnalyticsSummary, Student, AttendanceAnalytics } from "@/types/admin";
 import { clsx } from "clsx";
 
@@ -43,6 +44,7 @@ function CustomTooltip({ active, payload, label }: CustomTooltipProps) {
 
 export function DeptAdminDashboard({ analytics, recentStudents, attendanceAnalytics }: Props) {
   const stats = analytics;
+  const [aiReportStudent, setAiReportStudent] = useState<Student | null>(null);
 
   const presentPct = attendanceAnalytics
     ? Math.round((attendanceAnalytics.present_today / Math.max(1, attendanceAnalytics.present_today + attendanceAnalytics.absent_today + attendanceAnalytics.late_today)) * 100)
@@ -173,7 +175,7 @@ export function DeptAdminDashboard({ analytics, recentStudents, attendanceAnalyt
             <table className="w-full text-xs">
               <thead className="bg-slate-50 border-b border-slate-200">
                 <tr>
-                  {["Student", "Reg. No.", "Verification", "Internship", "Attendance"].map((col) => (
+                  {["Student", "Reg. No.", "Verification", "Internship", "Attendance", "AI Report"].map((col) => (
                     <th key={col} className="py-2.5 px-4 text-left font-mono text-[10px] text-slate-500 uppercase tracking-wider font-bold">{col}</th>
                   ))}
                 </tr>
@@ -187,8 +189,27 @@ export function DeptAdminDashboard({ analytics, recentStudents, attendanceAnalyt
                           {stu.name[0]}
                         </div>
                         <div>
-                          <p className="font-semibold text-slate-900">{stu.name}</p>
+                          <button
+                            type="button"
+                            onClick={() => setAiReportStudent(stu)}
+                            className="font-semibold text-slate-900 hover:text-purple-600 transition-colors text-left cursor-pointer hover:underline"
+                            title="Click to view AI Report"
+                          >
+                            {stu.name}
+                          </button>
                           <p className="font-mono text-[9px] text-slate-500">{stu.email}</p>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setAiReportStudent(stu);
+                            }}
+                            className="inline-flex items-center gap-1 mt-1 text-[9px] font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 px-1.5 py-0.5 rounded cursor-pointer"
+                            title="Create AI Report for this student"
+                          >
+                            <Sparkles className="w-2.5 h-2.5 text-purple-600" />
+                            <span>Create AI Report</span>
+                          </button>
                         </div>
                       </div>
                     </td>
@@ -219,6 +240,16 @@ export function DeptAdminDashboard({ analytics, recentStudents, attendanceAnalyt
                         </div>
                       ) : <span className="text-slate-400 text-[10px]">—</span>}
                     </td>
+                    <td className="py-3 px-4 whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() => setAiReportStudent(stu)}
+                        className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold text-purple-700 bg-purple-50 hover:bg-purple-100 border border-purple-200 transition-all cursor-pointer shadow-2xs"
+                        title="Generate AI Report"
+                      >
+                        <Sparkles className="w-3 h-3 text-purple-600" /> AI Report
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -226,6 +257,13 @@ export function DeptAdminDashboard({ analytics, recentStudents, attendanceAnalyt
           </div>
         </motion.div>
       )}
+
+      {/* Student AI Performance Report Modal */}
+      <StudentAiReportModal
+        student={aiReportStudent}
+        isOpen={!!aiReportStudent}
+        onClose={() => setAiReportStudent(null)}
+      />
     </div>
   );
 }

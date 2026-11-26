@@ -5,6 +5,7 @@ Admin Service — business logic for verification review, audit logs, rosters, a
 from datetime import datetime, timezone, timedelta
 import io
 import csv
+import secrets
 from uuid import UUID
 from typing import BinaryIO
 
@@ -13,6 +14,8 @@ from sqlalchemy import select, func, and_, or_, false
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.core.security import hash_password
+from app.services.email_service import send_mentor_credentials_email
 from app.models.user import User
 from app.models.college import College
 from app.models.identity_verification import IdentityVerification
@@ -42,6 +45,7 @@ from app.core.constants import (
     PENDING_STATUS,
     COLLEGE_STATUS,
     DEFAULT_USER_ROLE,
+    COMPANY_MENTOR_ROLE,
     COLLEGE_ADMIN_ROLE,
     DEPARTMENT_ADMIN_ROLE,
     ADMIN_ROLES,
@@ -51,9 +55,20 @@ from app.core.constants import (
 def _admin_user_scope(admin_user: User):
     """Return the user predicates allowed for an admin's dashboard."""
     student_scope = [User.role == DEFAULT_USER_ROLE]
+    if admin_user.role == COMPANY_MENTOR_ROLE:
+        return [
+            *student_scope,
+            User.internships.any(
+                or_(
+                    Internship.mentor_id == admin_user.id,
+                    func.lower(Internship.supervisor_email) == func.lower(admin_user.email),
+                )
+            ),
+        ]
     if admin_user.role in ADMIN_ROLES and admin_user.role not in (
         COLLEGE_ADMIN_ROLE,
         DEPARTMENT_ADMIN_ROLE,
+        COMPANY_MENTOR_ROLE,
     ):
         return student_scope
     if admin_user.role == DEPARTMENT_ADMIN_ROLE:
@@ -522,6 +537,8 @@ class AdminService:
                     supervisor_name=r.supervisor_name,
                     supervisor_email=r.supervisor_email,
                     supervisor_phone=r.supervisor_phone,
+                    mentor_id=r.mentor_id,
+                    mentor_invited=bool(r.mentor_id),
                     start_date=r.start_date,
                     end_date=r.end_date,
                     stipend=r.stipend,
@@ -543,6 +560,98 @@ class AdminService:
         )
 
     @staticmethod
+    async def ensure_mentor_account(
+        db: AsyncSession,
+        internship: Internship,
+        admin_user: User,
+        ip_address: str | None = None,
+    ) -> tuple[User | None, bool, str | None]:
+        """
+        Check if a company mentor user exists for this internship.
+        If not, create one with role 'company_mentor', generate secure credentials,
+        and dispatch an email with the login details.
+        Returns (mentor_user, is_newly_created, raw_password).
+        """
+        if not internship.supervisor_email or "@" not in internship.supervisor_email:
+            return None, False, None
+
+        clean_email = internship.supervisor_email.strip().lower()
+
+        # Check existing user
+        stmt = select(User).where(func.lower(User.email) == clean_email)
+        res = await db.execute(stmt)
+        mentor_user = res.scalar_one_or_none()
+
+        is_new = False
+        raw_password = None
+
+        if mentor_user:
+            internship.mentor_id = mentor_user.id
+            if mentor_user.role == DEFAULT_USER_ROLE:
+                mentor_user.role = COMPANY_MENTOR_ROLE
+        else:
+            is_new = True
+            raw_password = f"Mentor@{secrets.token_hex(3)}!2026"
+            mobile = (internship.supervisor_phone or f"+9198{secrets.token_hex(4)}").strip()[:20]
+            reg_num = f"MENTOR-{secrets.token_hex(4).upper()}"
+
+            mentor_user = User(
+                name=(internship.supervisor_name or f"{internship.company_name} Mentor").strip(),
+                email=clean_email,
+                mobile_number=mobile,
+                registration_number=reg_num,
+                password_hash=hash_password(raw_password),
+                role=COMPANY_MENTOR_ROLE,
+                is_active=True,
+                is_verified=True,
+                permissions=[
+                    "view_assigned_interns",
+                    "verify_intern_attendance",
+                    "review_intern_reports",
+                    "submit_intern_feedback",
+                ],
+            )
+            db.add(mentor_user)
+            await db.flush()
+            internship.mentor_id = mentor_user.id
+
+        # Determine student name
+        student_name = "Student"
+        if internship.user:
+            student_name = internship.user.name
+        else:
+            st_res = await db.execute(select(User).where(User.id == internship.user_id))
+            st_user = st_res.scalar_one_or_none()
+            if st_user:
+                student_name = st_user.name
+
+        # If newly created, send email with credentials
+        if is_new and raw_password:
+            await send_mentor_credentials_email(
+                email=clean_email,
+                mentor_name=mentor_user.name,
+                temp_password=raw_password,
+                student_name=student_name,
+                company_name=internship.company_name,
+            )
+
+            audit = AdminAuditLog(
+                admin_id=admin_user.id,
+                action="CREATE_AND_INVITE_COMPANY_MENTOR",
+                target_user_id=mentor_user.id,
+                details={
+                    "internship_id": str(internship.id),
+                    "company_name": internship.company_name,
+                    "mentor_email": clean_email,
+                    "mentor_name": mentor_user.name,
+                },
+                ip_address=ip_address,
+            )
+            db.add(audit)
+
+        return mentor_user, is_new, raw_password
+
+    @staticmethod
     async def update_internship_verification(
         db: AsyncSession,
         internship_id: UUID,
@@ -551,6 +660,7 @@ class AdminService:
         rejection_reason: str | None,
         admin_user: User,
         ip_address: str | None = None,
+        invite_mentor: bool = True,
     ) -> AdminActionResponse:
         """
         Admin updates an internship's verification stage and status.
@@ -576,6 +686,17 @@ class AdminService:
 
         internship.rejection_reason = rejection_reason if stage == "rejected" else None
 
+        # If approving or setting to mentor_review/verified, ensure company mentor account is created & credentials sent
+        mentor_invited_now = False
+        if invite_mentor and (stage in ("verified", "mentor_review") or internship.status == "verified") and internship.supervisor_email:
+            _, is_new, _ = await AdminService.ensure_mentor_account(
+                db=db,
+                internship=internship,
+                admin_user=admin_user,
+                ip_address=ip_address,
+            )
+            mentor_invited_now = is_new
+
         audit = AdminAuditLog(
             admin_id=admin_user.id,
             action="UPDATE_INTERNSHIP_STAGE",
@@ -586,6 +707,7 @@ class AdminService:
                 "verification_stage": stage,
                 "status": internship.status,
                 "rejection_reason": internship.rejection_reason,
+                "mentor_invited": mentor_invited_now,
             },
             ip_address=ip_address,
         )
@@ -593,9 +715,13 @@ class AdminService:
         await db.commit()
         await db.refresh(internship)
 
+        msg = f"Internship {internship.company_name} updated to {stage} ({internship.status})."
+        if mentor_invited_now:
+            msg += f" Company mentor login credentials sent to {internship.supervisor_email}."
+
         return AdminActionResponse(
             success=True,
-            message=f"Internship {internship.company_name} updated to {stage} ({internship.status})",
+            message=msg,
             overall_status=internship.status,
         )
 

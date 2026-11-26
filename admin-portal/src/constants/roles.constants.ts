@@ -6,11 +6,9 @@ export const ROLE = {
   ADMIN: "admin" as AdminRole,
   COLLEGE_ADMIN: "college_admin" as AdminRole,
   DEPARTMENT_ADMIN: "department_admin" as AdminRole,
+  COMPANY_MENTOR: "company_mentor" as AdminRole,
   STUDENT: "student" as AdminRole,
 } as const;
-
-// Future role placeholder for mentor module:
-// INDUSTRY_ADMIN: "industry_admin" as AdminRole - Internship team lead or HR from industry
 
 // Human-readable labels
 export const ROLE_LABELS: Record<string, string> = {
@@ -18,6 +16,7 @@ export const ROLE_LABELS: Record<string, string> = {
   admin: "Platform Admin",
   college_admin: "College Admin",
   department_admin: "Department Admin",
+  company_mentor: "Company Mentor",
   student: "Student",
 };
 
@@ -46,6 +45,12 @@ export const ROLE_COLORS: Record<string, { bg: string; text: string; border: str
     text: "text-emerald-700",
     border: "border-emerald-200",
     icon: "text-emerald-600",
+  },
+  company_mentor: {
+    bg: "bg-amber-50",
+    text: "text-amber-700",
+    border: "border-amber-200",
+    icon: "text-amber-600",
   },
   student: {
     bg: "bg-slate-50",

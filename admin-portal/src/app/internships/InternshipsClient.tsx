@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  Briefcase, Search, Building2, MapPin, Calendar, ChevronRight, X, Loader2, CheckCircle2, XCircle, ExternalLink,
+  Briefcase, Search, Building2, MapPin, Calendar, ChevronRight, X, Loader2, CheckCircle2, XCircle, ExternalLink, Mail, UserCheck,
 } from "lucide-react";
 import { Sidebar } from "@/components/Sidebar";
 import { Header } from "@/components/Header";
@@ -75,6 +75,24 @@ export function InternshipsClient({ initialData, colleges }: Props) {
       status: item.status as "pending" | "verified" | "rejected",
       rejection_reason: item.rejection_reason ?? null,
     });
+  };
+
+  const [invitingMentor, setInvitingMentor] = useState(false);
+  const [mentorInviteMsg, setMentorInviteMsg] = useState<string | null>(null);
+
+  const handleInviteMentor = async () => {
+    if (!detailItem) return;
+    setInvitingMentor(true);
+    setMentorInviteMsg(null);
+    try {
+      const res = await api.inviteMentor(detailItem.id);
+      setMentorInviteMsg(res.message || "Login credentials sent to mentor email!");
+      await refetch();
+    } catch (err: any) {
+      setMentorInviteMsg(err.message || "Failed to invite mentor.");
+    } finally {
+      setInvitingMentor(false);
+    }
   };
 
   const handleUpdateStatus = async () => {
@@ -343,13 +361,61 @@ export function InternshipsClient({ initialData, colleges }: Props) {
                       <p className="text-[10px] text-slate-500">Student uploaded proof</p>
                     </div>
                     <a
-                      href={detailItem.offer_letter_url}
+                      href={detailItem.offer_letter_url.startsWith("http") ? detailItem.offer_letter_url : `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}${detailItem.offer_letter_url.startsWith("/") ? "" : "/"}${detailItem.offer_letter_url}`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 text-[11px] font-bold text-sky-700 hover:text-sky-800 bg-white px-2 py-1 rounded-lg border border-sky-200 shadow-xs transition-colors"
                     >
                       <ExternalLink className="w-3 h-3 text-sky-600" /> View Document
                     </a>
+                  </div>
+                )}
+
+                {/* Company Mentor / Supervisor Invitation Card */}
+                {detailItem.supervisor_email && (
+                  <div className="p-3.5 bg-amber-50/70 border border-amber-200 rounded-xl space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-[10px] font-bold text-amber-900 uppercase tracking-wider flex items-center gap-1.5">
+                        <UserCheck className="w-3.5 h-3.5 text-amber-700" /> Company Mentor Account
+                      </span>
+                      <span className={clsx(
+                        "text-[9px] font-bold px-2 py-0.5 rounded-full border",
+                        detailItem.mentor_id || detailItem.mentor_invited
+                          ? "bg-emerald-100 text-emerald-800 border-emerald-300"
+                          : "bg-amber-100 text-amber-800 border-amber-300"
+                      )}>
+                        {detailItem.mentor_id || detailItem.mentor_invited ? "Account Active / Invited" : "Pending Invitation"}
+                      </span>
+                    </div>
+
+                    <p className="text-[11px] text-amber-950 leading-relaxed">
+                      Mentor: <span className="font-semibold">{detailItem.supervisor_name || "Company Supervisor"}</span> ({detailItem.supervisor_email})
+                    </p>
+
+                    {mentorInviteMsg && (
+                      <p className="text-[10px] text-amber-900 font-medium bg-white/80 p-2 rounded-lg border border-amber-200">
+                        {mentorInviteMsg}
+                      </p>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={handleInviteMentor}
+                      disabled={invitingMentor}
+                      className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg text-[11px] font-bold bg-amber-600 hover:bg-amber-700 text-white shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
+                    >
+                      {invitingMentor ? (
+                        <>
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                          Sending Credentials...
+                        </>
+                      ) : (
+                        <>
+                          <Mail className="w-3 h-3" />
+                          {detailItem.mentor_id ? "Resend Login Credentials" : "Send Login Credentials via Email"}
+                        </>
+                      )}
+                    </button>
                   </div>
                 )}
 

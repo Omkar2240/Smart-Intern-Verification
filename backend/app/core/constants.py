@@ -102,25 +102,25 @@ VERIFICATION_STEPS = (
 # User roles
 USER_ROLES = (
     "student",            # Regular student user (default)
+    "company_mentor",     # Company supervisor / industry mentor
     "department_admin",   # Department-level administrator
     "college_admin",      # College-level administrator
     "admin",              # Platform administrator
     "super_admin",        # Super administrator with full access
 )
 
-# Administrative roles (subset of USER_ROLES)
+# Administrative roles (subset of USER_ROLES that access admin/management portals)
 ADMIN_ROLES = (
+    "company_mentor",
     "department_admin",
     "college_admin",
     "admin",
     "super_admin",
 )
 
-# Future role placeholder for mentor module:
-# "industry_admin" - Internship team lead or HR from industry
-
-# Default values
+# Role definitions
 DEFAULT_USER_ROLE = "student"
+COMPANY_MENTOR_ROLE = "company_mentor"
 DEPARTMENT_ADMIN_ROLE = "department_admin"
 COLLEGE_ADMIN_ROLE = "college_admin"
 PLATFORM_ADMIN_ROLE = "admin"
@@ -175,6 +175,11 @@ ATTENDANCE_PERIODS = (
 def is_admin_role(role: str) -> bool:
     """Check if a role has administrative privileges."""
     return role in ADMIN_ROLES
+
+
+def is_mentor_role(role: str) -> bool:
+    """Check if a role has company mentor privileges."""
+    return role == COMPANY_MENTOR_ROLE or role in ("admin", "super_admin")
 
 
 def is_super_admin_role(role: str) -> bool:

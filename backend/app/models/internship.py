@@ -31,6 +31,12 @@ class Internship(Base, UUIDMixin, TimestampMixin):
     supervisor_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     supervisor_email: Mapped[str | None] = mapped_column(String(320), nullable=True)
     supervisor_phone: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    mentor_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
 
     start_date: Mapped[str | None] = mapped_column(String(50), nullable=True)
     end_date: Mapped[str | None] = mapped_column(String(50), nullable=True)
@@ -53,7 +59,9 @@ class Internship(Base, UUIDMixin, TimestampMixin):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
     # Relationships
-    user = relationship("User", back_populates="internships")
+    user = relationship("User", back_populates="internships", foreign_keys=[user_id])
+    mentor = relationship("User", foreign_keys=[mentor_id], overlaps="mentored_internships")
+    reports = relationship("InternshipReport", back_populates="internship", cascade="all, delete-orphan")
 
     def __repr__(self) -> str:
         return f"<Internship {self.company_name} - {self.role} ({self.status})>"

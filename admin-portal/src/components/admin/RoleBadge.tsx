@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Shield, Building2, GraduationCap, Crown } from "lucide-react";
+import { Shield, Building2, GraduationCap, Crown, Briefcase } from "lucide-react";
 import { ROLE_COLORS, ROLE_LABELS } from "@/constants/roles.constants";
 import type { AdminRole } from "@/types/admin.types";
 
@@ -15,6 +15,7 @@ const roleIcons: Record<string, React.ComponentType<{ className?: string }>> = {
   admin: Crown,
   college_admin: Building2,
   department_admin: GraduationCap,
+  company_mentor: Briefcase,
 };
 
 export function RoleBadge({ role, size = "sm" }: RoleBadgeProps) {

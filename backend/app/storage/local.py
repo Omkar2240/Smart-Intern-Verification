@@ -59,6 +59,7 @@ class LocalStorage:
         file_content: bytes,
         content_type: str,
         subdirectory: str = "college_ids",
+        filename: str | None = None,
     ) -> str:
         """
         Save file to local storage.
