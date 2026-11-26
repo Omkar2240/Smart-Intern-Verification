@@ -38,6 +38,7 @@ import type {
   UpdateStudentPayload,
   AdminPermissionOption,
   PlatformTrendResponse,
+  ProgressAnalyticsResponse,
   MentorStatsResponse,
   MentorInternItem,
   InternshipReport,
@@ -247,6 +248,10 @@ class ApiClient {
     return this.request<PlatformTrendResponse>(
       `/admin/analytics/trends${buildQuery({ period })}`
     );
+  }
+
+  async getProgressAnalytics(): Promise<ProgressAnalyticsResponse> {
+    return this.request<ProgressAnalyticsResponse>("/admin/analytics/progress");
   }
 
   // ─────────────────────────────────────────────────────────────────────────

@@ -80,10 +80,10 @@ export default function ProgressScreen() {
             {/* Overview Card */}
             <View style={styles.metricCard}>
               <View style={styles.companyRow}>
-                <div>
+                <View>
                   <Text style={styles.companyName}>{activeInternship.company_name}</Text>
                   <Text style={styles.companyRole}>{activeInternship.role}</Text>
-                </div>
+                </View>
                 <View style={styles.mentorTag}>
                   <Feather name="user-check" size={12} color="#92400E" />
                   <Text style={styles.mentorTagText}>

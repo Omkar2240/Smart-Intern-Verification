@@ -25,6 +25,7 @@ from app.schemas.admin import (
     AdminCollegeCreate,
     AdminCollegeUpdate,
     AdminAnalyticsSummary,
+    AdminProgressAnalytics,
     AdminRosterUploadResponse,
     PlatformTrendResponse,
 )
@@ -351,6 +352,18 @@ async def get_analytics_summary(
     Retrieve verification KPIs and metrics for the admin dashboard.
     """
     return await AdminService.get_analytics_summary(db, current_admin)
+
+
+@router.get("/analytics/progress", response_model=AdminProgressAnalytics)
+async def get_progress_analytics(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_admin: Annotated[User, Depends(require_admin)],
+):
+    """
+    Retrieve live dynamic progress tracking metrics, monthly trends, radar analytics,
+    department completion rates, and milestone funnel.
+    """
+    return await AdminService.get_progress_analytics(db, current_admin)
 
 
 @router.get("/analytics/trends", response_model=PlatformTrendResponse)

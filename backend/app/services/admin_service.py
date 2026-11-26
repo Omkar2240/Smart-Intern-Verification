@@ -24,6 +24,7 @@ from app.models.admin_audit_log import AdminAuditLog
 from app.models.college_student_roster import CollegeStudentRoster
 from app.models.internship import Internship
 from app.models.department import Department
+from app.models.attendance_record import AttendanceRecord
 from app.schemas.internship import InternshipResponse
 from app.schemas.admin import (
     AdminVerificationItem,
@@ -34,6 +35,11 @@ from app.schemas.admin import (
     AdminCollegeCreate,
     AdminCollegeUpdate,
     AdminAnalyticsSummary,
+    AdminProgressAnalytics,
+    MonthlyProgressPoint,
+    DeptCompletionPoint,
+    RadarDataPoint,
+    MilestoneItem,
     AdminRosterUploadResponse,
     PlatformTrendResponse,
     PlatformTrendData,
@@ -807,6 +813,259 @@ class AdminService:
             total_internships=total_internships,
             pending_internships=pending_internships,
             verified_internships=verified_internships,
+        )
+
+    @staticmethod
+    async def get_progress_analytics(
+        db: AsyncSession,
+        admin_user: User,
+    ) -> AdminProgressAnalytics:
+        """
+        Retrieve live dynamic progress tracking metrics, monthly trends, radar analytics,
+        department completion rates, and milestone funnel for the admin's scope.
+        """
+        scope = _admin_user_scope(admin_user)
+        students = (await db.execute(select(User).where(*scope))).scalars().all()
+        total_tracked = len(students)
+        student_ids = [s.id for s in students]
+
+        internships: list[Internship] = []
+        verifications: list[IdentityVerification] = []
+        attendance_records: list[AttendanceRecord] = []
+
+        if student_ids:
+            internships = (
+                await db.execute(
+                    select(Internship).where(Internship.user_id.in_(student_ids))
+                )
+            ).scalars().all()
+
+            verifications = (
+                await db.execute(
+                    select(IdentityVerification).where(
+                        IdentityVerification.user_id.in_(student_ids)
+                    )
+                )
+            ).scalars().all()
+
+            attendance_records = (
+                await db.execute(
+                    select(AttendanceRecord).where(
+                        AttendanceRecord.student_id.in_(student_ids)
+                    )
+                )
+            ).scalars().all()
+
+        dept_query = select(Department)
+        if admin_user.role == DEPARTMENT_ADMIN_ROLE and admin_user.department_id:
+            dept_query = dept_query.where(Department.id == admin_user.department_id)
+        elif admin_user.role == COLLEGE_ADMIN_ROLE and admin_user.college_id:
+            dept_query = dept_query.where(Department.college_id == admin_user.college_id)
+        departments = (await db.execute(dept_query)).scalars().all()
+
+        verified_interns = sum(
+            1 for i in internships if i.status == "verified" or i.verification_stage == "verified"
+        )
+        fully_completed = sum(
+            1 for i in internships if i.status == "completed" or i.verification_stage == "verified"
+        )
+        in_progress = sum(
+            1 for i in internships if i.status in ("active", "pending")
+        )
+        in_progress += sum(
+            1 for v in verifications if v.overall_status in ("pending", "manual_review") and not any(i.user_id == v.user_id for i in internships)
+        )
+
+        completion_pct = (
+            round((fully_completed / max(1, total_tracked)) * 100, 1)
+            if total_tracked > 0
+            else 0.0
+        )
+
+        # Monthly progress across recent 6 months
+        now = datetime.now(timezone.utc)
+        monthly_progress = []
+        for offset in range(5, -1, -1):
+            ref_year = now.year
+            ref_month = now.month - offset
+            while ref_month <= 0:
+                ref_month += 12
+                ref_year -= 1
+            m_label = datetime(ref_year, ref_month, 1).strftime("%b")
+
+            m_verified = sum(
+                1 for v in verifications
+                if v.overall_status == "verified"
+                and v.created_at
+                and v.created_at.year == ref_year
+                and v.created_at.month == ref_month
+            )
+            m_pending = sum(
+                1 for v in verifications
+                if v.overall_status in ("pending", "manual_review")
+                and v.created_at
+                and v.created_at.year == ref_year
+                and v.created_at.month == ref_month
+            )
+            m_rejected = sum(
+                1 for v in verifications
+                if v.overall_status == "rejected"
+                and v.created_at
+                and v.created_at.year == ref_year
+                and v.created_at.month == ref_month
+            )
+
+            m_verified += sum(
+                1 for i in internships
+                if (i.status == "verified" or i.verification_stage == "verified")
+                and i.created_at
+                and i.created_at.year == ref_year
+                and i.created_at.month == ref_month
+            )
+            m_pending += sum(
+                1 for i in internships
+                if i.status == "pending"
+                and i.created_at
+                and i.created_at.year == ref_year
+                and i.created_at.month == ref_month
+            )
+
+            monthly_progress.append(
+                MonthlyProgressPoint(
+                    month=m_label,
+                    verified=m_verified,
+                    pending=m_pending,
+                    rejected=m_rejected,
+                )
+            )
+
+        # Completion by department
+        completion_by_dept = []
+        if departments:
+            for dept in departments:
+                dept_stus = [s for s in students if s.department_id == dept.id]
+                dept_total = len(dept_stus)
+                dept_comp = sum(
+                    1 for s in dept_stus
+                    if any(
+                        i.user_id == s.id and (i.status in ("completed", "verified") or i.verification_stage == "verified")
+                        for i in internships
+                    )
+                )
+                rate = round((dept_comp / max(1, dept_total)) * 100, 1) if dept_total > 0 else 0.0
+                label = dept.code if dept.code else dept.name[:4].upper()
+                completion_by_dept.append(
+                    DeptCompletionPoint(
+                        dept=label,
+                        rate=rate,
+                        target=85.0,
+                    )
+                )
+        else:
+            completion_by_dept.append(
+                DeptCompletionPoint(
+                    dept="General",
+                    rate=completion_pct,
+                    target=85.0,
+                )
+            )
+
+        # Multi-dimensional radar score
+        verified_profiles = sum(1 for v in verifications if v.overall_status == "verified")
+        
+        # Calculate attendance per student from records
+        student_att_map: dict[UUID, float] = {}
+        for s_id in student_ids:
+            s_recs = [a for a in attendance_records if a.student_id == s_id]
+            if s_recs:
+                pres = sum(1 for a in s_recs if a.status == "present")
+                student_att_map[s_id] = round((pres / len(s_recs)) * 100, 1)
+
+        if student_att_map:
+            avg_att = sum(student_att_map.values()) / len(student_att_map)
+        else:
+            avg_att = 85.0 if total_tracked > 0 else 0.0
+
+        if attendance_records:
+            present_cnt = sum(1 for a in attendance_records if a.status == "present")
+            compliance_score = round((present_cnt / len(attendance_records)) * 100, 1)
+        else:
+            compliance_score = 90.0 if total_tracked > 0 else 0.0
+
+        radar_data = [
+            RadarDataPoint(
+                subject="Verification",
+                A=round((verified_profiles / max(1, total_tracked)) * 100, 1) if total_tracked else 0.0,
+            ),
+            RadarDataPoint(
+                subject="Attendance",
+                A=round(avg_att, 1),
+            ),
+            RadarDataPoint(
+                subject="Internship",
+                A=round((len(internships) / max(1, total_tracked)) * 100, 1) if total_tracked else 0.0,
+            ),
+            RadarDataPoint(
+                subject="Completion",
+                A=completion_pct,
+            ),
+            RadarDataPoint(
+                subject="Compliance",
+                A=compliance_score,
+            ),
+            RadarDataPoint(
+                subject="Reporting",
+                A=round((verified_interns / max(1, len(internships))) * 100, 1) if internships else 0.0,
+            ),
+        ]
+
+        # Milestone Funnel
+        att_threshold_count = sum(
+            1 for s_id in student_ids if student_att_map.get(s_id, 0.0) >= 75.0
+        )
+        milestones = [
+            MilestoneItem(
+                name="Profile Verified",
+                completed=verified_profiles,
+                total=total_tracked,
+                color="bg-emerald-500",
+            ),
+            MilestoneItem(
+                name="Internship Submitted",
+                completed=len(internships),
+                total=total_tracked,
+                color="bg-sky-500",
+            ),
+            MilestoneItem(
+                name="Internship Verified",
+                completed=verified_interns,
+                total=max(1, len(internships)) if internships else total_tracked,
+                color="bg-indigo-500",
+            ),
+            MilestoneItem(
+                name="Attendance 75%+",
+                completed=att_threshold_count,
+                total=total_tracked,
+                color="bg-amber-500",
+            ),
+            MilestoneItem(
+                name="Final Completion",
+                completed=fully_completed,
+                total=total_tracked,
+                color="bg-purple-500",
+            ),
+        ]
+
+        return AdminProgressAnalytics(
+            total_tracked=total_tracked,
+            fully_completed=fully_completed,
+            completion_percentage=completion_pct,
+            in_progress=in_progress,
+            verified_interns=verified_interns,
+            monthly_progress=monthly_progress,
+            completion_by_dept=completion_by_dept,
+            radar_data=radar_data,
+            milestones=milestones,
         )
 
     @staticmethod

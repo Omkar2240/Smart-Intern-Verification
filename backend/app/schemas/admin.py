@@ -150,6 +150,44 @@ class AdminAnalyticsSummary(BaseModel):
     verified_internships: int = 0
 
 
+class MonthlyProgressPoint(BaseModel):
+    month: str
+    verified: int
+    pending: int
+    rejected: int
+
+
+class DeptCompletionPoint(BaseModel):
+    dept: str
+    rate: float
+    target: float = 85.0
+
+
+class RadarDataPoint(BaseModel):
+    subject: str
+    A: float
+    fullMark: int = 100
+
+
+class MilestoneItem(BaseModel):
+    name: str
+    completed: int
+    total: int
+    color: str
+
+
+class AdminProgressAnalytics(BaseModel):
+    total_tracked: int
+    fully_completed: int
+    completion_percentage: float
+    in_progress: int
+    verified_interns: int
+    monthly_progress: list[MonthlyProgressPoint]
+    completion_by_dept: list[DeptCompletionPoint]
+    radar_data: list[RadarDataPoint]
+    milestones: list[MilestoneItem]
+
+
 class AdminAttendanceItem(BaseModel):
     id: UUID
     student_id: UUID

@@ -355,6 +355,44 @@ export interface PlatformTrendResponse {
   data: PlatformTrendData;
 }
 
+export interface MonthlyProgressPoint {
+  month: string;
+  verified: number;
+  pending: number;
+  rejected: number;
+}
+
+export interface DeptCompletionPoint {
+  dept: string;
+  rate: number;
+  target: number;
+}
+
+export interface RadarDataPoint {
+  subject: string;
+  A: number;
+  fullMark: number;
+}
+
+export interface MilestoneItem {
+  name: string;
+  completed: number;
+  total: number;
+  color: string;
+}
+
+export interface ProgressAnalyticsResponse {
+  total_tracked: number;
+  fully_completed: number;
+  completion_percentage: number;
+  in_progress: number;
+  verified_interns: number;
+  monthly_progress: MonthlyProgressPoint[];
+  completion_by_dept: DeptCompletionPoint[];
+  radar_data: RadarDataPoint[];
+  milestones: MilestoneItem[];
+}
+
 // ─── Audit Logs ─────────────────────────────────────────────────────────────────
 
 export interface AuditLog {
